@@ -1,0 +1,8 @@
+node_modules
+/deps/sqlite
+!/deps/dist
+/dist
+/docs/examples
+/coverage
+temp
+stats.json
