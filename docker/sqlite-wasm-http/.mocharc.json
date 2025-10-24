@@ -1,0 +1,12 @@
+{
+  "spec": "test/*.test.@(cjs|mjs|ts)",
+  "require": [
+    "tsx",
+    "test/setup.ts"
+  ],
+  "reporter": "tap",
+  "timeout": 600000,
+  "node-option": [
+    "no-warnings"
+  ]
+}

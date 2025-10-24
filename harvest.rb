@@ -98,6 +98,7 @@ class Ogm2sqlite
         remapped_doc = remap_and_clean(doc)
         db.execute("insert into documents values ('#{doc["id"]}', jsonb('#{remapped_doc.to_json}'))")
         db.execute("insert into bounds values('#{coordinates(doc)}', '#{doc['id']}')")
+        add_facets(remapped_doc)
         insert_fulltext_row(remapped_doc)
       rescue => e
         logger.warn("Error processing: #{doc["id"]}: #{e.message}")
@@ -109,6 +110,21 @@ class Ogm2sqlite
   end
 
   private
+
+  def add_facets(doc)
+    FACET_FIELDS.each do |field|
+      v = doc[field]
+      if v.is_a? Array
+        v.each do |m|
+          db.execute("insert into facets values('#{doc["id"]}', '#{field}', '#{m}')")
+        end
+      elsif !v.nil?
+        db.execute("insert into facets values('#{doc["id"]}', '#{field}', '#{v}')")
+      else
+        next
+      end
+    end
+  end
 
   def remap_and_clean(doc)
     remapped = remap_doc_keys(doc)
@@ -130,11 +146,11 @@ class Ogm2sqlite
   def clean_values(doc)
     doc.to_a.map do |k, v|
       new_val = if v.is_a? Array
-                  clean_array(v)
+        clean_array(v)
       elsif v.is_a? String
-                  v.gsub("'", "")
+        v.gsub("'", "")
       else
-                  v
+        v
       end
       [ k, new_val ]
     end.to_h
@@ -164,6 +180,7 @@ class Ogm2sqlite
 
   def setup_tables
     setup_documents unless table_exists?("documents")
+    setup_facets unless table_exists?("facets")
     setup_bounds unless table_exists?("bounds")
     setup_document_store unless table_exists?("fulltext")
   end
@@ -223,6 +240,10 @@ class Ogm2sqlite
   end
 
   def create_indexes
+    # facets table index
+    index_name = "facets_id_facet_name_facet_value_idx"
+    db.execute("create index #{index_name} on facets('id', 'field_name', 'field_value')")
+
     [ "id", "data" ].each do |col|
       index_name = "documents_#{col}_idx"
       logger.info("Creating index #{index_name}")
@@ -262,6 +283,16 @@ class Ogm2sqlite
       create table documents (
         id varchar(255),
         data jsonb
+      );
+    SQL
+  end
+
+  def setup_facets
+    db.execute <<-SQL
+      create table facets (
+        id varchar(255),
+        field_name varchar(255),
+        field_value varchar(255)
       );
     SQL
   end
