@@ -90,6 +90,20 @@ class Ogm2sqlite
     @db_path = db_path
   end
 
+  def convert_searchable
+    setup_facets unless table_exists?("facets")
+    docs_to_ingest.each do |doc|
+      begin
+        logger.info(doc["id"])
+        remapped_doc = remap_and_clean(doc)
+        add_facets(remapped_doc)
+      rescue => e
+        logger.warn("Error processing: #{doc["id"]}: #{e.message}")
+        next
+      end
+    end
+  end
+
   def convert
     setup_tables
     docs_to_ingest.each do |doc|
@@ -97,7 +111,7 @@ class Ogm2sqlite
         logger.info(doc["id"])
         remapped_doc = remap_and_clean(doc)
         db.execute("insert into documents values ('#{doc["id"]}', jsonb('#{remapped_doc.to_json}'))")
-        db.execute("insert into bounds values('#{coordinates(doc)}', '#{doc['id']}')")
+        db.execute("insert into bounds values('#{coordinates(remapped_doc)}', '#{doc['id']}')")
         add_facets(remapped_doc)
         insert_fulltext_row(remapped_doc)
       rescue => e
@@ -116,13 +130,17 @@ class Ogm2sqlite
       v = doc[field]
       if v.is_a? Array
         v.each do |m|
-          db.execute("insert into facets values('#{doc["id"]}', '#{field}', '#{m}')")
+          db.execute("insert into facets values('#{doc["id"]}', '#{field}', '#{m}', NULL)")
         end
       elsif !v.nil?
-        db.execute("insert into facets values('#{doc["id"]}', '#{field}', '#{v}')")
+        db.execute("insert into facets values('#{doc["id"]}', '#{field}', '#{v}', NULL)")
       else
         next
       end
+    end
+
+    if doc["bbox"]
+      db.execute("insert into facets values('#{doc["id"]}', 'geojson', NULL, '#{geojson(doc)}')")
     end
   end
 
@@ -194,7 +212,7 @@ class Ogm2sqlite
   end
 
   def geojson(doc)
-    Geometry.new(doc["dcat_bbox"]).geojson
+    Geometry.new(doc["bbox"]).geojson
   end
 
   def create_fulltext_struct(doc)
@@ -292,7 +310,8 @@ class Ogm2sqlite
       create table facets (
         id varchar(255),
         field_name varchar(255),
-        field_value varchar(255)
+        field_value varchar(255),
+        geojson varchar(255)
       );
     SQL
   end
@@ -326,4 +345,5 @@ class Ogm2sqlite
   end
 end
 
-Ogm2sqlite.new.convert
+# Ogm2sqlite.new.convert
+Ogm2sqlite.new(db_path: "./tmp/ogmtiny.db").convert_searchable

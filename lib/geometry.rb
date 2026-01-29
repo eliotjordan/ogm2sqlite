@@ -19,7 +19,7 @@ class Geometry
   def geojson
     obj = factory.parse_wkt(geometry_as_wkt)
     RGeo::GeoJSON.encode(obj).to_json
-  rescue
+  rescue => e
     logger.warn "Geometry is not valid: #{geom}"
     default_extent
   end
@@ -42,8 +42,6 @@ class Geometry
     logger.warn "Error parsing geometry: #{geom}"
     default_extent
   end
-
-  private
 
   # Default extent as GeoJSON
   # @return [String]
