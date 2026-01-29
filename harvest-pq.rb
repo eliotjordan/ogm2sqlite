@@ -48,7 +48,7 @@ PARQUET_SCHEMA = Parquet::Schema.define do
   field :subject, :list, item: :string
   field :theme, :list, item: :string
   field :thumbnail, :string
-  field :wkt, :string
+  field :geojson, :string
 end
 
 Document = Struct.new(
@@ -134,7 +134,7 @@ class Ogm2sqlite
       Array(doc["subject"]),
       Array(doc["theme"]),
       thumbnail_url(doc),
-      wkt(doc)
+      geojson(doc)
     ]
   end
 
@@ -186,9 +186,9 @@ class Ogm2sqlite
     @docs_to_ingest ||= harvester.docs_to_index
   end
 
-  def wkt(doc)
+  def geojson(doc)
     return nil unless doc["bbox"]
-    Geometry.new(doc["bbox"]).geometry_as_wkt
+    Geometry.new(doc["bbox"]).geojson
   end
 
   def thumbnail_url(doc)
@@ -198,7 +198,7 @@ class Ogm2sqlite
     if hsh["http://schema.org/thumbnailUrl"] 
       return hsh["http://schema.org/thumbnailUrl"]
     elsif hsh["http://iiif.io/api/image"]
-      return hsh["http://iiif.io/api/image"].gsub("info.json", "square/!150,150/0/default.jpg")
+      return hsh["http://iiif.io/api/image"].gsub("info.json", "square/150,150/0/default.jpg")
     end
   end
 end
